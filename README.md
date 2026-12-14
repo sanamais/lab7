@@ -33,7 +33,37 @@ node src/main.js --host 127.0.0.1 --port 3000 --cache ./uploads
 
 Усі три параметри (`--host`, `--port`, `--cache`) обов'язкові; без них програма виводить помилку.
 
-Колекція Postman — у файлі `collection.json` (адреса сервера задана змінною колекції `baseUrl`).
+## Структура проєкту
+
+```
+lab7/
+├── compose.yaml          # сервіси app (Express) і db (PostgreSQL), томи pgdata і photos
+├── Dockerfile            # образ сервера: npm ci + nodemon --inspect=0.0.0.0:9229
+├── nodemon.json          # що відстежує nodemon (polling для bind mount у Docker Desktop)
+├── .env.sample           # зразок налаштувань (.env у репозиторій не потрапляє)
+├── db/init.sql           # скрипт ініціалізації бази (таблиця items)
+├── docs/openapi.json     # специфікація OpenAPI для Swagger UI (/docs)
+├── public/               # HTML-форми RegisterForm.html і SearchForm.html
+├── src/
+│   ├── main.js           # точка входу: аргументи, директорія фото, перевірка бази, listen
+│   ├── config.js         # розбір аргументів командного рядка (commander)
+│   ├── app.js            # створення Express-застосунку, підключення маршрутів і Swagger
+│   ├── db.js             # пул з'єднань PostgreSQL (параметри з .env)
+│   ├── items.js          # SQL-запити до таблиці items і перевірка даних
+│   ├── photos.js         # приймання, перевірка, збереження та видалення фото
+│   ├── errors.js         # HttpError, формат помилки, 404/405, обробник помилок
+│   └── routes/           # forms.js, inventory.js, search.js
+├── test-data/            # файли для колекції Postman
+└── collection.json       # колекція Postman
+```
+
+## Тестування в Postman
+
+Імпортуйте `collection.json` (File → Import). Адреса сервера задана змінною колекції `baseUrl`
+(`http://localhost:3000`). Запити, що надсилають файли, беруть їх із `test-data/`, тож у
+Postman (Settings → General → Working directory) вкажіть корінь репозиторію. Колекцію
+запускайте цілком (Run collection): запити реєстрації зберігають `itemId` і `itemNoPhotoId`,
+які використовують наступні запити. Кожен запит має тест коду стану.
 
 ## Таблиця API
 
