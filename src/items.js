@@ -112,3 +112,10 @@ export async function setItemPhoto(id, photo) {
   if (rows.length === 0) throw new HttpError(404, `Річ з id ${id} не знайдено`);
   return rows[0];
 }
+
+/** Видаляє річ; повертає видалений рядок (щоб прибрати файл фото) або кидає 404. */
+export async function deleteItem(id) {
+  const { rows } = await pool.query('DELETE FROM items WHERE id = $1 RETURNING *', [id]);
+  if (rows.length === 0) throw new HttpError(404, `Річ з id ${id} не знайдено`);
+  return rows[0];
+}

@@ -2,7 +2,7 @@ import path from 'node:path';
 import express, { Router } from 'express';
 import { HttpError, methodNotAllowed, sendError } from '../errors.js';
 import {
-  createItem, getItem, listItems, parseId, setItemPhoto, toDto, updateItem, validateName,
+  createItem, deleteItem, getItem, listItems, parseId, setItemPhoto, toDto, updateItem, validateName,
   validatePatch,
 } from '../items.js';
 import { removePhoto, requireMultipart, savePhoto, upload } from '../photos.js';
@@ -51,7 +51,12 @@ inventoryRouter
     const row = await updateItem(id, changes);
     res.json(toDto(row));
   })
-  .all(methodNotAllowed('GET', 'HEAD', 'PATCH'));
+  .delete(async (req, res) => {
+    const row = await deleteItem(parseId(req.params.id));
+    await removePhoto(req.app.locals.cacheDir, row.photo_filename);
+    res.status(204).end();
+  })
+  .all(methodNotAllowed('GET', 'HEAD', 'PATCH', 'DELETE'));
 
 // /inventory/:id/photo — фото речі як окремий підресурс
 inventoryRouter
