@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { methodNotAllowed } from '../errors.js';
-import { createItem, toDto, validateName } from '../items.js';
+import { createItem, getItem, listItems, parseId, toDto, validateName } from '../items.js';
 import { removePhoto, requireMultipart, savePhoto, upload } from '../photos.js';
 
 export const inventoryRouter = Router();
@@ -24,3 +24,21 @@ inventoryRouter
     res.status(201).location(`/inventory/${row.id}`).json(toDto(row));
   })
   .all(methodNotAllowed('POST'));
+
+// GET /inventory — перелік усіх речей
+inventoryRouter
+  .route('/inventory')
+  .get(async (req, res) => {
+    const rows = await listItems();
+    res.json(rows.map(toDto));
+  })
+  .all(methodNotAllowed('GET', 'HEAD'));
+
+// /inventory/:id — одна річ
+inventoryRouter
+  .route('/inventory/:id')
+  .get(async (req, res) => {
+    const row = await getItem(parseId(req.params.id));
+    res.json(toDto(row));
+  })
+  .all(methodNotAllowed('GET', 'HEAD'));
