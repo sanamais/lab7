@@ -1,7 +1,9 @@
+import path from 'node:path';
 import express, { Router } from 'express';
-import { HttpError, methodNotAllowed } from '../errors.js';
+import { HttpError, methodNotAllowed, sendError } from '../errors.js';
 import {
-  createItem, getItem, listItems, parseId, toDto, updateItem, validateName, validatePatch,
+  createItem, getItem, listItems, parseId, setItemPhoto, toDto, updateItem, validateName,
+  validatePatch,
 } from '../items.js';
 import { removePhoto, requireMultipart, savePhoto, upload } from '../photos.js';
 
@@ -50,6 +52,47 @@ inventoryRouter
     res.json(toDto(row));
   })
   .all(methodNotAllowed('GET', 'HEAD', 'PATCH'));
+
+// /inventory/:id/photo — фото речі як окремий підресурс
+inventoryRouter
+  .route('/inventory/:id/photo')
+  .get(async (req, res) => {
+    const row = await getItem(parseId(req.params.id));
+    if (!row.photo_filename) {
+      throw new HttpError(404, `У речі з id ${row.id} ще немає фото`);
+    }
+    // Content-Type зображення + inline: браузер показує фото, а не пропонує його завантажити
+    res.sendFile(path.join(req.app.locals.cacheDir, row.photo_filename), {
+      headers: {
+        'Content-Type': row.photo_mime,
+        'Content-Disposition': 'inline',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    }, (err) => {
+      if (err && !res.headersSent) {
+        sendError(res, 404, 'Файл фото відсутній на диску');
+      }
+    });
+  })
+  .put(requireMultipart, upload.single('photo'), async (req, res) => {
+    const { cacheDir } = req.app.locals;
+    const id = parseId(req.params.id);
+    const old = await getItem(id); // 404 ще до збереження файлу
+    if (!req.file) {
+      throw new HttpError(400, 'Файл фото не передано: очікується поле "photo"');
+    }
+    const photo = await savePhoto(cacheDir, req.file);
+    let row;
+    try {
+      row = await setItemPhoto(id, photo);
+    } catch (err) {
+      await removePhoto(cacheDir, photo.filename);
+      throw err;
+    }
+    await removePhoto(cacheDir, old.photo_filename); // старе фото більше не потрібне
+    res.json(toDto(row));
+  })
+  .all(methodNotAllowed('GET', 'HEAD', 'PUT'));
 
 /** Зміна даних речі приймається лише в JSON, інакше 415. */
 function requireJson(req, res, next) {

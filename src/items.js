@@ -99,3 +99,16 @@ export async function updateItem(id, { name, description }) {
   if (rows.length === 0) throw new HttpError(404, `Річ з id ${id} не знайдено`);
   return rows[0];
 }
+
+/** Записує нове фото речі; повертає оновлений рядок. */
+export async function setItemPhoto(id, photo) {
+  const { rows } = await pool.query(
+    `UPDATE items
+        SET photo_filename = $2, photo_mime = $3, updated_at = now()
+      WHERE id = $1
+      RETURNING *`,
+    [id, photo.filename, photo.mime],
+  );
+  if (rows.length === 0) throw new HttpError(404, `Річ з id ${id} не знайдено`);
+  return rows[0];
+}
