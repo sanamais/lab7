@@ -1,20 +1,20 @@
 {
   "name": "lab7",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Inventory service: Express.js 5 + PostgreSQL + Docker",
+  "main": "src/main.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/main.js --host $HOST --port $PORT --cache $CACHE_DIR",
+    "dev": "nodemon --inspect=0.0.0.0:9229 src/main.js --host $HOST --port $PORT --cache $CACHE_DIR"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sanamais/lab7.git"
   },
   "keywords": [],
-  "author": "",
+  "author": "Оксана Майстришин",
   "license": "ISC",
-  "type": "commonjs",
   "bugs": {
     "url": "https://github.com/sanamais/lab7/issues"
   },
