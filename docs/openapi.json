@@ -1,0 +1,272 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Сервіс інвентаризації",
+    "version": "1.0.0",
+    "description": "Облік речей: назва, опис і фото. Лабораторна робота № 7.\n\nУсі помилки повертаються в однаковому форматі `Error`. Звернення до існуючого шляху непідтримуваним методом повертає **405** із заголовком `Allow`; до неіснуючого шляху — **404**."
+  },
+  "servers": [{ "url": "/" }],
+  "tags": [
+    { "name": "Форми", "description": "HTML-форми та їхні обробники" },
+    { "name": "Речі", "description": "Ресурс /inventory" },
+    { "name": "Фото", "description": "Підресурс /inventory/{id}/photo" }
+  ],
+  "paths": {
+    "/RegisterForm.html": {
+      "get": {
+        "tags": ["Форми"],
+        "summary": "Форма реєстрації речі",
+        "responses": {
+          "200": { "description": "HTML-сторінка форми", "content": { "text/html": { "schema": { "type": "string" } } } },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      }
+    },
+    "/SearchForm.html": {
+      "get": {
+        "tags": ["Форми"],
+        "summary": "Форма пошуку речі",
+        "responses": {
+          "200": { "description": "HTML-сторінка форми", "content": { "text/html": { "schema": { "type": "string" } } } },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      }
+    },
+    "/register": {
+      "post": {
+        "tags": ["Форми"],
+        "summary": "Зареєструвати нову річ",
+        "description": "Приймає дані форми реєстрації. Фото необов'язкове; тип файлу перевіряється за вмістом (JPEG, PNG, GIF, WebP), максимум 5 МБ.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["inventory_name"],
+                "properties": {
+                  "inventory_name": { "type": "string", "minLength": 1, "maxLength": 255, "description": "Назва речі (обов'язкова)" },
+                  "description": { "type": "string", "description": "Опис речі" },
+                  "photo": { "type": "string", "format": "binary", "description": "Фото речі" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Річ зареєстровано",
+            "headers": { "Location": { "description": "Шлях до створеної речі", "schema": { "type": "string", "example": "/inventory/1" } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" }
+        }
+      }
+    },
+    "/inventory": {
+      "get": {
+        "tags": ["Речі"],
+        "summary": "Перелік усіх речей",
+        "responses": {
+          "200": {
+            "description": "Масив речей (може бути порожнім)",
+            "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Item" } } } }
+          },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      }
+    },
+    "/inventory/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/ItemId" }],
+      "get": {
+        "tags": ["Речі"],
+        "summary": "Отримати річ",
+        "responses": {
+          "200": { "description": "Річ", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      },
+      "patch": {
+        "tags": ["Речі"],
+        "summary": "Змінити назву та/або опис",
+        "description": "Передається хоча б одне з полів. Поля, які формує сервер (`id`, `photo_url`, дати), змінювати не можна.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ItemPatch" } } }
+        },
+        "responses": {
+          "200": { "description": "Оновлена річ", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" }
+        }
+      },
+      "delete": {
+        "tags": ["Речі"],
+        "summary": "Видалити річ (разом із файлом фото)",
+        "responses": {
+          "204": { "description": "Річ видалено, тіла відповіді немає" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      }
+    },
+    "/inventory/{id}/photo": {
+      "parameters": [{ "$ref": "#/components/parameters/ItemId" }],
+      "get": {
+        "tags": ["Фото"],
+        "summary": "Отримати фото речі",
+        "description": "Відповідь має Content-Type зображення і `Content-Disposition: inline`, тож браузер показує фото.",
+        "responses": {
+          "200": {
+            "description": "Зображення",
+            "headers": { "Content-Disposition": { "schema": { "type": "string", "example": "inline" } } },
+            "content": {
+              "image/jpeg": { "schema": { "type": "string", "format": "binary" } },
+              "image/png": { "schema": { "type": "string", "format": "binary" } },
+              "image/gif": { "schema": { "type": "string", "format": "binary" } },
+              "image/webp": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      },
+      "put": {
+        "tags": ["Фото"],
+        "summary": "Замінити (або додати) фото речі",
+        "description": "Старий файл фото видаляється з диска.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["photo"],
+                "properties": { "photo": { "type": "string", "format": "binary" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Річ з новим фото", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "tags": ["Форми"],
+        "summary": "Знайти річ за ідентифікатором (обробник форми пошуку)",
+        "parameters": [
+          { "name": "id", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1 }, "description": "Ідентифікатор речі" },
+          {
+            "name": "includePhoto",
+            "in": "query",
+            "required": false,
+            "allowEmptyValue": true,
+            "schema": { "type": "string", "example": "on" },
+            "description": "Прапорець: якщо параметр присутній (браузер надсилає `on`), у відповідь додається `photo_url`; якщо відсутній — не додається"
+          }
+        ],
+        "responses": {
+          "200": { "description": "Знайдена річ", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResult" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "405": { "$ref": "#/components/responses/MethodNotAllowed" }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "ItemId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "description": "Ідентифікатор речі (призначає сервер)"
+      }
+    },
+    "schemas": {
+      "Item": {
+        "type": "object",
+        "required": ["id", "name", "description", "photo_url", "created_at", "updated_at"],
+        "properties": {
+          "id": { "type": "integer", "readOnly": true, "example": 1 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 255, "example": "Ноутбук Lenovo" },
+          "description": { "type": "string", "example": "Аудиторія 301" },
+          "photo_url": { "type": "string", "nullable": true, "readOnly": true, "example": "/inventory/1/photo", "description": "Посилання на фото або null, якщо фото немає" },
+          "created_at": { "type": "string", "format": "date-time", "readOnly": true },
+          "updated_at": { "type": "string", "format": "date-time", "readOnly": true }
+        }
+      },
+      "SearchResult": {
+        "type": "object",
+        "description": "Річ; поле photo_url присутнє лише з увімкненим includePhoto",
+        "required": ["id", "name", "description", "created_at", "updated_at"],
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "name": { "type": "string", "example": "Ноутбук Lenovo" },
+          "description": { "type": "string", "example": "Аудиторія 301" },
+          "photo_url": { "type": "string", "nullable": true, "example": "/inventory/1/photo" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ItemPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 255, "example": "Ноутбук Lenovo ThinkPad" },
+          "description": { "type": "string", "example": "Аудиторія 305" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["status", "error", "message"],
+        "properties": {
+          "status": { "type": "integer", "example": 404 },
+          "error": { "type": "string", "example": "Not Found" },
+          "message": { "type": "string", "example": "Річ з id 42 не знайдено" }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Некоректні вхідні дані (ідентифікатор, назва, JSON, файл не є зображенням тощо)",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "NotFound": {
+        "description": "Речі (або її фото) не знайдено",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "MethodNotAllowed": {
+        "description": "Метод не підтримується для цього шляху",
+        "headers": { "Allow": { "description": "Дозволені методи", "schema": { "type": "string", "example": "GET, HEAD" } } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "PayloadTooLarge": {
+        "description": "Файл фото більший за 5 МБ",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "UnsupportedMediaType": {
+        "description": "Непідтримуваний формат тіла запиту",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
+  }
+}
