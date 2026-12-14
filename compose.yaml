@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:17-alpine
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT}:${PORT}"
+      - "9229:9229"
+    volumes:
+      # bind mount: зміни коду на диску одразу видно в контейнері (для nodemon)
+      - .:/app
+      # node_modules беремо з образу, а не з хоста
+      - /app/node_modules
+      # фото зберігаються в іменованому томі й переживають docker compose down
+      - photos:/app/uploads
+
+volumes:
+  pgdata:
+  photos:
