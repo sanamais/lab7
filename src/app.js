@@ -1,6 +1,7 @@
 import express from 'express';
 import { errorHandler, notFound } from './errors.js';
 import { formsRouter } from './routes/forms.js';
+import { inventoryRouter } from './routes/inventory.js';
 
 export function createApp({ cacheDir }) {
   const app = express();
@@ -8,6 +9,7 @@ export function createApp({ cacheDir }) {
   app.locals.cacheDir = cacheDir;
 
   app.use(formsRouter);
+  app.use(inventoryRouter);
 
   app.use(notFound);
   app.use(errorHandler);
