@@ -1,6 +1,8 @@
-import { Router } from 'express';
-import { methodNotAllowed } from '../errors.js';
-import { createItem, getItem, listItems, parseId, toDto, validateName } from '../items.js';
+import express, { Router } from 'express';
+import { HttpError, methodNotAllowed } from '../errors.js';
+import {
+  createItem, getItem, listItems, parseId, toDto, updateItem, validateName, validatePatch,
+} from '../items.js';
 import { removePhoto, requireMultipart, savePhoto, upload } from '../photos.js';
 
 export const inventoryRouter = Router();
@@ -41,4 +43,18 @@ inventoryRouter
     const row = await getItem(parseId(req.params.id));
     res.json(toDto(row));
   })
-  .all(methodNotAllowed('GET', 'HEAD'));
+  .patch(requireJson, express.json(), async (req, res) => {
+    const id = parseId(req.params.id);
+    const changes = validatePatch(req.body);
+    const row = await updateItem(id, changes);
+    res.json(toDto(row));
+  })
+  .all(methodNotAllowed('GET', 'HEAD', 'PATCH'));
+
+/** Зміна даних речі приймається лише в JSON, інакше 415. */
+function requireJson(req, res, next) {
+  if (!req.is('application/json')) {
+    return next(new HttpError(415, 'Очікується тіло у форматі application/json'));
+  }
+  next();
+}

@@ -57,3 +57,45 @@ export async function getItem(id) {
   if (rows.length === 0) throw new HttpError(404, `Річ з id ${id} не знайдено`);
   return rows[0];
 }
+
+/**
+ * Перевіряє тіло PATCH: дозволені лише name і description, хоча б одне з них.
+ * Поля, які формує сервер (id, photo_url, дати), змінювати не можна.
+ */
+export function validatePatch(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new HttpError(400, 'Тіло запиту має бути JSON-об\'єктом');
+  }
+  const allowed = ['name', 'description'];
+  const unknown = Object.keys(body).filter((key) => !allowed.includes(key));
+  if (unknown.length > 0) {
+    throw new HttpError(400, `Поля ${unknown.map((k) => `"${k}"`).join(', ')} не можна змінювати: дозволені лише "name" і "description"`);
+  }
+  if (!('name' in body) && !('description' in body)) {
+    throw new HttpError(400, 'Передайте хоча б одне з полів "name" або "description"');
+  }
+  const changes = {};
+  if ('name' in body) changes.name = validateName(body.name);
+  if ('description' in body) {
+    if (typeof body.description !== 'string') {
+      throw new HttpError(400, 'Поле "description" має бути рядком');
+    }
+    changes.description = body.description;
+  }
+  return changes;
+}
+
+/** Змінює назву та/або опис; повертає оновлений рядок або кидає 404. */
+export async function updateItem(id, { name, description }) {
+  const { rows } = await pool.query(
+    `UPDATE items
+        SET name = COALESCE($2, name),
+            description = COALESCE($3, description),
+            updated_at = now()
+      WHERE id = $1
+      RETURNING *`,
+    [id, name ?? null, description ?? null],
+  );
+  if (rows.length === 0) throw new HttpError(404, `Річ з id ${id} не знайдено`);
+  return rows[0];
+}
